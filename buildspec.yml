@@ -1,0 +1,20 @@
+version: 0.2
+
+phases:
+  install:
+    commands:
+      - echo "Starting Build Phase..."
+  build:
+    commands:
+      - echo "Deploying CloudFormation stack..."
+      - aws cloudformation deploy \
+          --template-file CloudFormationTemplate.json \
+          --stack-name Assignment5Stack \
+          --capabilities CAPABILITY_NAMED_IAM \
+          --parameter-overrides \
+              projectUrl=$projectUrl \
+              GitHubToken=$GitHubToken
+artifacts:
+  files:
+    - '**/*'
+

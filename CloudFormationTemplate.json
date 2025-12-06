@@ -1,0 +1,121 @@
+{
+    "AWSTemplateFormatVersion": "2010-09-09",
+    "Parameters": {
+        "projectUrl": {
+            "Description": "Git project URL. (https://github.com/CrystalNicole3/Assignment-5---Code-PipeLine.git)",
+            "Type": "String"
+        }
+    },
+    "Resources": {
+
+        "ArtifactBucket": {
+            "Type": "AWS::S3::Bucket",
+            "Properties": {
+                "BucketEncryption": {
+                    "ServerSideEncryptionConfiguration": [
+                        {
+                            "ServerSideEncryptionByDefault": {
+                                "SSEAlgorithm": "AES256"
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+
+        "ArtifactBucketPolicy": {
+            "Type": "AWS::S3::BucketPolicy",
+            "Properties": {
+                "Bucket": { "Ref": "ArtifactBucket" },
+                "PolicyDocument": {
+                    "Version": "2012-10-17",
+                    "Statement": [
+                        {
+                            "Sid": "DenyUnEncryptedObjectUploads",
+                            "Effect": "Deny",
+                            "Principal": "*",
+                            "Action": "s3:PutObject",
+                            "Resource": { "Fn::Join": ["", [ { "Fn::GetAtt": ["ArtifactBucket","Arn"] }, "/*" ]] },
+                            "Condition": {
+                                "StringNotEquals": {
+                                    "s3:x-amz-server-side-encryption": "aws:kms"
+                                }
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+
+        "AppBuildRole": {
+            "Type": "AWS::IAM::Role",
+            "Properties": {
+                "AssumeRolePolicyDocument": {
+                    "Version":"2012-10-17",
+                    "Statement": [
+                        {
+                            "Effect":"Allow",
+                            "Principal": { "Service": ["codebuild.amazonaws.com"] },
+                            "Action": ["sts:AssumeRole"]
+                        }
+                    ]
+                },
+                "Path": "/",
+                "Policies": [
+                    {
+                        "PolicyName": "CodeBuildAccess",
+                        "PolicyDocument": {
+                            "Version":"2012-10-17",
+                            "Statement": [
+                                {
+                                    "Effect":"Allow",
+                                    "Action":[
+                                        "s3:PutObject",
+                                        "s3:GetObject",
+                                        "s3:GetBucketAcl",
+                                        "s3:GetBucketLocation"
+                                    ],
+                                    "Resource":[
+                                        { "Fn::GetAtt": ["ArtifactBucket","Arn"] },
+                                        { "Fn::Join": ["", [ { "Fn::GetAtt": ["ArtifactBucket","Arn"] }, "/*" ]] }
+                                    ]
+                                }
+                            ]
+                        }
+                    }
+                ]
+            }
+        },
+
+        "AppBuildProject": {
+            "Type": "AWS::CodeBuild::Project",
+            "Properties": {
+                "Name": "Assignment5BuildProject2",
+                "Description": "Build project for Assignment 5",
+                "ServiceRole": { "Fn::GetAtt": ["AppBuildRole","Arn"] },
+                "Artifacts": {
+                    "Type": "S3",
+                    "Location": { "Ref": "ArtifactBucket" },
+                    "Name": "artifact.zip",
+                    "Packaging": "ZIP",
+                    "OverrideArtifactName": true
+                },
+                "Environment": {
+                    "Type": "LINUX_CONTAINER",
+                    "Image": "aws/codebuild/standard:5.0",
+                    "ComputeType": "BUILD_GENERAL1_SMALL",
+                    "ImagePullCredentialsType": "CODEBUILD"
+                },
+                "Source": {
+                    "Type": "GITHUB",
+                    "Location": { "Ref": "projectUrl" },
+                    "ReportBuildStatus": true
+                },
+                "Triggers": {
+                    "Webhook": false
+                }
+            }
+        }
+
+    }
+}
