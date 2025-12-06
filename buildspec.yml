@@ -2,18 +2,27 @@ version: 0.2
 
 phases:
   install:
+    runtime-versions:
+      python: 3.9
     commands:
-      - echo "Starting Build Phase..."
+      - echo "Installing dependencies if needed..."
+  pre_build:
+    commands:
+      - echo "Starting pre-build phase..."
+      # Checks environment variables
+      - echo "Project URL: $projectUrl"
+      - echo "GitHub token: (hidden)"
   build:
     commands:
-      - echo "Deploying CloudFormation stack..."
+      - echo "Starting build phase..."
+      # Deploy CloudFormation stack
       - aws cloudformation deploy \
           --template-file CloudFormationTemplate.json \
           --stack-name Assignment5Stack \
           --capabilities CAPABILITY_NAMED_IAM \
-          --parameter-overrides \
-              projectUrl=$projectUrl \
-              GitHubToken=$GitHubToken
+          --parameter-overrides projectUrl=$projectUrl GitHubToken=$GitHubToken
+      - echo "Build phase finished!"
+
 artifacts:
   files:
     - '**/*'
